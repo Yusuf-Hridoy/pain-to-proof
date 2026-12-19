@@ -1,0 +1,40 @@
+---
+import { withBase } from "../lib/build_url_with_base";
+import "../styles/site.css";
+
+interface Props {
+  pageTitle: string;
+}
+
+const { pageTitle } = Astro.props;
+const repoUrl = "https://github.com/Yusuf-Hridoy/pain-to-proof";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="site-name" href={withBase("/")}>Pain to Proof</a>
+        <nav>
+          <a href={withBase("/")}>Home</a>
+          <a href={withBase("/about/")}>About</a>
+          <a href={repoUrl}>GitHub</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <div class="wrap">
+        <slot />
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">Pain to Proof &middot; built by Md Yusuf Ahmed</div>
+    </footer>
+  </body>
+</html>

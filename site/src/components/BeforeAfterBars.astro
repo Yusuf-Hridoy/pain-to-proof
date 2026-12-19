@@ -1,0 +1,48 @@
+---
+import type { Bar } from "../lib/load_case_data";
+
+interface Props {
+  bars: Bar[];
+  title?: string;
+}
+
+const { bars, title = "Before and after" } = Astro.props;
+
+const rowHeight = 34;
+const labelWidth = 170;
+const chartWidth = 560;
+const barWidth = chartWidth - labelWidth - 60;
+const height = bars.length * rowHeight + 10;
+const biggest = Math.max(...bars.map((bar) => bar.value), 1);
+const colourFor = (group: Bar["group"]) =>
+  group === "after" ? "#1a5e9c" : "#9aa7b1";
+---
+
+<figure>
+  <figcaption>{title}</figcaption>
+  <svg
+    role="img"
+    aria-label={title}
+    width={chartWidth}
+    height={height}
+    viewBox={`0 0 ${chartWidth} ${height}`}
+  >
+    {bars.map((bar, index) => (
+      <g transform={`translate(0 ${index * rowHeight + 5})`}>
+        <text x="0" y="16" font-size="13" fill="#1b1b1b">{bar.label}</text>
+        <rect
+          x={labelWidth}
+          y="4"
+          height="18"
+          width={Math.round((bar.value / biggest) * barWidth)}
+          fill={colourFor(bar.group ?? null)}
+        />
+        <text
+          x={labelWidth + Math.round((bar.value / biggest) * barWidth) + 8}
+          y="18"
+          font-size="13"
+          fill="#1b1b1b">{bar.value}</text>
+      </g>
+    ))}
+  </svg>
+</figure>
