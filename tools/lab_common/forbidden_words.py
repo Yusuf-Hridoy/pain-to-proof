@@ -30,13 +30,16 @@ def _tracked_files(root: Path) -> list[str]:
 
 
 def find_forbidden_words(root: Path, words: list[str]) -> list[str]:
-    """Lines like "path:line: found 'word'" for every whole-word hit."""
+    """Lines like "path:line: found a forbidden word" for every whole-word hit.
+
+    The word itself is never printed. CI logs on a public repo are public, so
+    naming the word there would leak the very thing this check protects.
+    """
     if not words:
         return []
     root = Path(root)
     patterns = [
-        (word, re.compile(rf"\b{re.escape(word)}\b", re.IGNORECASE))
-        for word in words
+        re.compile(rf"\b{re.escape(word)}\b", re.IGNORECASE) for word in words
     ]
     hits: list[str] = []
     for relative in _tracked_files(root):
@@ -45,7 +48,6 @@ def find_forbidden_words(root: Path, words: list[str]) -> list[str]:
         except (OSError, UnicodeDecodeError):
             continue
         for number, line in enumerate(text.splitlines(), start=1):
-            for word, pattern in patterns:
-                if pattern.search(line):
-                    hits.append(f"{relative}:{number}: found '{word}'")
+            if any(pattern.search(line) for pattern in patterns):
+                hits.append(f"{relative}:{number}: found a forbidden word")
     return hits
