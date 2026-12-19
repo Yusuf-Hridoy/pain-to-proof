@@ -42,7 +42,9 @@ def _split_front_matter(text: str) -> tuple[str | None, str]:
 def check_case_page(path: Path) -> list[str]:
     """One plain-English line per problem. An empty list means all is well."""
     path = Path(path)
-    name = path.name
+    # Every case page is called case_page.md, so the folder is what tells
+    # the reader which case has the problem.
+    name = f"{path.parent.name}/{path.name}"
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as problem:

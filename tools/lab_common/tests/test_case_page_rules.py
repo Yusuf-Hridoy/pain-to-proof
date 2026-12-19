@@ -66,3 +66,14 @@ def test_missing_front_matter_key_is_named(tmp_path):
 
 def test_good_page_has_no_errors(tmp_path):
     assert check_case_page(write_page(tmp_path)) == []
+
+
+def test_errors_name_the_case_folder_not_just_the_file(tmp_path):
+    case_dir = tmp_path / "02-ai-sites-accessibility"
+    case_dir.mkdir()
+    p = write_page(
+        case_dir,
+        sections=["Pain", "My fix", "Proof it works", "Use it yourself", "Sources"],
+    )
+    errors = check_case_page(p)
+    assert any("02-ai-sites-accessibility/case_page.md" in e for e in errors)
