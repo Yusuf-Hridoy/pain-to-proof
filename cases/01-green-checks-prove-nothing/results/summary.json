@@ -1,0 +1,10 @@
+{
+  "case_id": "01-green-checks-prove-nothing",
+  "version": "v0",
+  "status": "coming-next",
+  "headline": {
+    "value": null,
+    "label": "Results coming soon"
+  },
+  "run": {}
+}
