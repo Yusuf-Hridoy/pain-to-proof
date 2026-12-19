@@ -50,3 +50,10 @@ def test_case_folder_without_a_case_page_fails(tmp_path, monkeypatch, capsys):
     assert run_cli([]) == 1
     printed = capsys.readouterr().out
     assert "04-no-page" in printed and "case_page.md" in printed
+
+
+def test_no_case_folders_found_is_an_error(tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("FORBIDDEN_WORDS", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert run_cli([]) == 1
+    assert "No case folders found" in capsys.readouterr().out

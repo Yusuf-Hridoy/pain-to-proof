@@ -24,7 +24,13 @@ def main(argv: list[str] | None = None) -> int:
 
     errors: list[str] = []
 
-    for folder in find_case_folders(CASES_DIR):
+    folders = find_case_folders(CASES_DIR)
+    if not folders:
+        # Checking nothing must never look like a pass.
+        print("No case folders found in cases/. Run this from the repo root.")
+        return 1
+
+    for folder in folders:
         page = folder / "case_page.md"
         if not page.is_file():
             errors.append(
@@ -50,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
             print(error)
         return 1
 
-    print(f"All {len(find_case_folders(CASES_DIR))} case summaries are valid.")
+    print(f"All {len(folders)} case summaries are valid.")
     return 0
 
 
