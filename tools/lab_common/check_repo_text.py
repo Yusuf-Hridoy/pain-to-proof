@@ -24,7 +24,14 @@ def main(argv: list[str] | None = None) -> int:
 
     errors: list[str] = []
 
-    for page in sorted(CASES_DIR.glob("*/case_page.md")):
+    for folder in find_case_folders(CASES_DIR):
+        page = folder / "case_page.md"
+        if not page.is_file():
+            errors.append(
+                f"{folder.name}: case_page.md is missing. "
+                "Every case folder needs one."
+            )
+            continue
         errors.extend(check_case_page(page))
 
     errors.extend(validate_all(CASES_DIR))
