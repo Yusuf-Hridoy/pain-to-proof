@@ -1,0 +1,37 @@
+name: Test tools and site
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the tools
+        run: pip install -e ".[dev]"
+      - name: Run the unit tests
+        run: pytest tools -v
+      - name: Check the repo text
+        env:
+          FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
+        run: python -m tools.lab_common.check_repo_text --require-words
+
+  site-checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the site packages
+        run: npm ci
+      - name: Build the site and check the pages
+        run: npm run build && npm test

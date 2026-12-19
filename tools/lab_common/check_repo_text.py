@@ -1,6 +1,9 @@
 """Run every text check on the repo.
 
     python -m tools.lab_common.check_repo_text [--require-words]
+
+With --require-words, an unset FORBIDDEN_WORDS is an error. CI always
+passes the flag, so a missing secret cannot let a leak through.
 """
 
 from __future__ import annotations
