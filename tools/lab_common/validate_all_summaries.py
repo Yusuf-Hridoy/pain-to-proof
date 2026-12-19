@@ -29,9 +29,29 @@ def find_case_folders(cases_dir: Path) -> list[Path]:
     return sorted(folders, key=lambda folder: folder.name)
 
 
+def find_badly_named_folders(cases_dir: Path) -> list[Path]:
+    """Folders inside cases_dir that are not named NN-name."""
+    cases_dir = Path(cases_dir)
+    if not cases_dir.is_dir():
+        return []
+    return sorted(
+        (
+            child
+            for child in cases_dir.iterdir()
+            if child.is_dir() and not CASE_FOLDER_PATTERN.match(child.name)
+        ),
+        key=lambda folder: folder.name,
+    )
+
+
 def validate_all(cases_dir: Path) -> list[str]:
     """One plain-English line per problem. An empty list means all is well."""
     errors: list[str] = []
+    for folder in find_badly_named_folders(cases_dir):
+        errors.append(
+            f"{folder.name}: a case folder must be named like 01-short-name, "
+            "using lower case letters, numbers and single dashes."
+        )
     for folder in find_case_folders(cases_dir):
         summary_path = folder / "results" / "summary.json"
         if not summary_path.is_file():

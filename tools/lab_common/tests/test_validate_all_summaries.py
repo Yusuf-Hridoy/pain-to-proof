@@ -42,3 +42,10 @@ def test_validate_all_ok_returns_empty_list(tmp_path):
     write_case(tmp_path, "01-a", good_summary("01-a"))
     write_case(tmp_path, "02-b", good_summary("02-b"))
     assert validate_all(tmp_path) == []
+
+
+def test_validate_all_reports_a_folder_with_a_wrong_name(tmp_path):
+    (tmp_path / "04-Bad-Name").mkdir()
+    errors = validate_all(tmp_path)
+    assert len(errors) == 1
+    assert "04-Bad-Name" in errors[0]
