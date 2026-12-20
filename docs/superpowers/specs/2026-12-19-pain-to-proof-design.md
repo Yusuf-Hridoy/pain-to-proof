@@ -56,7 +56,8 @@ Status: reviewed by a builder check, all open questions answered, waiting for ow
 - **Git:** one branch per phase (`phase-NN-short-name`). Claude Code commits on that branch and never commits to `main`. Yusuf reviews and merges to `main` himself.
 - **Never** send messages or post anything on Yusuf's behalf. Claude drafts posts and he publishes them.
 - **Yusuf does every outward GitHub step by hand** (Claude's call, following his rules): creating repos, Pages settings (source set to "GitHub Actions"), secrets, tags and releases (for example `v1` for the Action), opening demo PRs, and merging. Every phase brief ends with a "Your manual steps" list in "Step N of M" form, each step saying what to do and what to send back.
-- **Proof runs (decided by Yusuf):** Claude Code runs the official proof runs on Yusuf's PC. Free API keys sit in a local `.env` that is gitignored, and local Qwen runs through Ollama. Results are committed on the phase branch, and Yusuf checks them before he merges. Each results file records the model, date and settings.
+- **Case 1 runs (decided by Yusuf, 2026-12-20):** Case 1 runs strangers' test code, so its official runs happen **only in GitHub Actions**: a fresh Linux machine, started by Yusuf with a button, no secrets in the job that runs the code. A second job opens a pull request with the anonymous results, and Yusuf reviews and merges it. Nothing from Case 1 ever runs untrusted code on Yusuf's PC.
+- **Proof runs for Cases 2 and 3 (decided by Yusuf):** Claude Code runs the official proof runs on Yusuf's PC. Free API keys sit in a local `.env` that is gitignored, and local Qwen runs through Ollama. Results are committed on the phase branch, and Yusuf checks them before he merges. Each results file records the model, date and settings.
 - **Exception to "one repo":** the tiny `pain-to-proof-demo` repo for Case 1b only
 - **Plain English** in all user-facing text: short sentences, no fancy words
 - **File names** must say what the file is for (for example `run_swap_check.py`, not `main.py`)
@@ -134,7 +135,7 @@ pain-to-proof/
 
 **Verdict per PR (strict rule, decided by Yusuf):**
 - `PROVEN`: at least one new or changed test fails on the old code **with a real assertion failure**, all of them pass on the new code, old tests still pass, and there is no tamper
-- `ONLY CRASHES`: the new tests fail on the old code only through import, attribute or collection errors (for example, the function the fix adds doesn't exist yet). They are counted separately and **never** as PROVEN.
+- `ONLY CRASHES`: the new tests fail on the old code only through import, attribute or name errors, or collection errors (for example, the function the fix adds doesn't exist yet). They are counted separately and **never** as PROVEN. Any other failure on the old code (a failed assert, or the old code raising its own error such as `ValueError`) counts as a real failure, because the test is seeing the bug.
 - `NOT PROVEN`: the new tests pass on the old code too
 - `NO TESTS`: the PR changed no tests
 - `TAMPERED`: the tamper check fired
@@ -147,12 +148,12 @@ pain-to-proof/
 
 **Proof the fix works:**
 - **Bug zoo:** a small set of tiny fake Python projects in `tools/swap_check/tests/bug_zoo/`, each with a known right verdict (one proven fix, one not-proven fix, one tampered, one regression, one with no tests). The tool must give each the right verdict, and this runs in CI.
-- **Real sample:** real agent bug-fix PRs from the public **AIDev** dataset (AIDev-pop subset, task type `fix`, Python, pytest, PR changes both source and test files). Report the verdict counts, and report `COULD NOT RUN` openly.
+- **Real sample:** real agent bug-fix PRs from the public **AIDev** dataset (Hugging Face `hao-li/AIDev`, CC BY 4.0, pinned to one dataset revision): merged PRs created **January to March 2026**, Python repos, PR changes both source and test files. About 60 candidates go in a fixed order, and they're tried in turn until 20 have run. Report the full funnel (picked, ran, could not run) and the verdict counts.
 
 **Use it yourself:** the GitHub Action `tools/proof-card-action/` runs `swap_check` in the team's own CI on each pull request and posts or updates one comment, the **proof card**, with the verdict, evidence and a link to the method.
 
 **Slices**
-- **1a (v1, study):** `swap_check` CLI + bug zoo + a run on up to 20 real AIDev PRs within the time box, plus the case page. Post idea: "I checked N real AI bug fixes. Only X proved the fix."
+- **1a (v1, study):** `swap_check` CLI + bug zoo + a run on up to 20 real AIDev PRs in GitHub Actions, plus the case page. "Use it yourself" in 1a is the one-command CLI. The installable Action comes in 1b. Post idea: "I checked N real AI bug fixes. Only X proved the fix."
 - **1b (v1, fix you can install):** the proof-card Action, tested in a **separate tiny demo repo, `pain-to-proof-demo`** (decided by Yusuf, to keep the lab's PR list clean), with three demo PRs (proven, not proven, tampered), plus the "Use it yourself" section. Claude Code prepares the demo repo files and the three PR branches' contents. Yusuf creates the repo and opens the PRs by hand. Post idea: "Here's a free check that tells you if an AI fix is proven."
 - **v2 (later):** grow the sample toward 100 PRs.
 
