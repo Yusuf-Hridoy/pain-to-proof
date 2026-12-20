@@ -1,0 +1,102 @@
+name: Run Case 01 swap check
+
+# Started by hand only. It runs strangers' test code, so it runs on a fresh
+# machine, with no secrets in the job that runs that code.
+on:
+  workflow_dispatch:
+    inputs:
+      max_ran:
+        description: "How many pull requests must really run"
+        default: "20"
+      timeout_minutes:
+        description: "Time limit for one pull request"
+        default: "10"
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the tools
+        run: pip install -e ".[dev]"
+      - name: Pick the candidate pull requests
+        run: python -m tools.aidev_selection.select_aidev_prs --out private_pr_map.json
+      - name: Run the sample
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python -m tools.swap_check.run_case_01_sample \
+            --map-file private_pr_map.json \
+            --out-dir cases/01-green-checks-prove-nothing/results \
+            --max-ran "${{ inputs.max_ran }}" \
+            --timeout-minutes "${{ inputs.timeout_minutes }}"
+      - name: Build the summary
+        run: |
+          python -m tools.swap_check.build_case_01_summary \
+            --raw-dir cases/01-green-checks-prove-nothing/results/raw \
+            --dataset-revision "$(python -c 'from tools.aidev_selection.select_aidev_prs import DATASET_REVISION; print(DATASET_REVISION)')" \
+            --candidates 60 \
+            --max-ran "${{ inputs.max_ran }}" \
+            --timeout-minutes "${{ inputs.timeout_minutes }}"
+          python -m tools.lab_common.validate_all_summaries cases
+      - name: Keep only the results
+        run: rm -rf cases/01-green-checks-prove-nothing/results/work private_pr_map.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: case-01-results
+          path: cases/01-green-checks-prove-nothing/results/
+
+  open_results_pr:
+    needs: run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the tools
+        run: pip install -e ".[dev]"
+      - uses: actions/download-artifact@v4
+        with:
+          name: case-01-results
+          path: cases/01-green-checks-prove-nothing/results/
+      - name: Check the repo text
+        env:
+          FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
+        run: python -m tools.lab_common.check_repo_text --require-words
+      - name: Commit the results
+        env:
+          BRANCH: results/case-01-run-${{ github.run_id }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add cases/01-green-checks-prove-nothing/results
+          git commit -m "results(case-01): run ${{ github.run_id }}"
+          git push origin "$BRANCH"
+      - name: Write the pull request body from the results
+        run: |
+          python -m tools.swap_check.build_case_01_summary \
+            --raw-dir cases/01-green-checks-prove-nothing/results/raw \
+            --out "${RUNNER_TEMP}/summary_for_body.json" \
+            --pr-body pr_body.md
+      - name: Open the results pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr create \
+            --title "Case 01 results, run ${{ github.run_id }}" \
+            --body-file pr_body.md \
+            --base main \
+            --head "results/case-01-run-${{ github.run_id }}"

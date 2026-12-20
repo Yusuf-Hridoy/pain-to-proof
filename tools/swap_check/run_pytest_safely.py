@@ -61,11 +61,14 @@ def _looks_like_a_crash(text: str) -> bool:
     return any(word in text for word in CRASH_WORDS)
 
 
-def _start(command: list[str], cwd: Path) -> subprocess.Popen:
+def _start(
+    command: list[str], cwd: Path, env: dict[str, str] | None = None
+) -> subprocess.Popen:
     if sys.platform == "win32":
         return subprocess.Popen(
             command,
             cwd=str(cwd),
+            env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -75,6 +78,7 @@ def _start(command: list[str], cwd: Path) -> subprocess.Popen:
     return subprocess.Popen(
         command,
         cwd=str(cwd),
+        env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
@@ -137,8 +141,13 @@ def run_pytest_safely(
     test_files: list[str],
     python: str,
     timeout_s: int,
+    env: dict[str, str] | None = None,
 ) -> RunResult:
-    """Run the named test files inside `tree` and report what happened."""
+    """Run the named test files inside `tree` and report what happened.
+
+    `env` replaces the whole environment of the pytest process, so the caller
+    can keep secrets away from code it does not trust.
+    """
     tree = Path(tree)
     if not test_files:
         return RunResult()
@@ -155,7 +164,7 @@ def run_pytest_safely(
             f"--junitxml={report}",
             *test_files,
         ]
-        process = _start(command, tree)
+        process = _start(command, tree, env)
         timed_out = False
         try:
             output, _ = process.communicate(timeout=max(1, timeout_s))

@@ -70,3 +70,19 @@ def test_timeout_kills_child_processes(tmp_path):
     pid = int((tree / "child_pid.txt").read_text())
     time.sleep(2)
     assert not is_alive(pid)
+
+
+def test_the_tests_cannot_see_a_variable_we_removed(tmp_path):
+    import os
+
+    source = (
+        "import os\n"
+        "def test_no_token():\n"
+        "    assert 'GITHUB_TOKEN' not in os.environ\n"
+    )
+    tree = write_tree(tmp_path, source)
+    clean = {k: v for k, v in os.environ.items() if k != "GITHUB_TOKEN"}
+    result = run_pytest_safely(
+        tree, ["tests/test_thing.py"], sys.executable, 60, env=clean
+    )
+    assert result.outcomes == {"test_no_token": "passed"}

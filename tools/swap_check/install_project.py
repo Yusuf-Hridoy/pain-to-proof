@@ -41,11 +41,14 @@ def _venv_python(venv_dir: Path) -> str:
     return str(venv_dir / "bin" / "python")
 
 
-def _run(command: list[str], cwd: Path, timeout_s: int) -> tuple[int, str]:
+def _run(
+    command: list[str], cwd: Path, timeout_s: int, env: dict[str, str] | None = None
+) -> tuple[int, str]:
     try:
         done = subprocess.run(
             command,
             cwd=str(cwd),
+            env=env,
             capture_output=True,
             text=True,
             errors="replace",
@@ -67,21 +70,30 @@ def _extra_requirement_files(tree: Path) -> list[str]:
     return found
 
 
-def install_project(tree: Path, venv_dir: Path, timeout_s: int) -> InstallResult:
-    """Make a venv for `tree`, install pytest and the project, and report."""
+def install_project(
+    tree: Path,
+    venv_dir: Path,
+    timeout_s: int,
+    env: dict[str, str] | None = None,
+) -> InstallResult:
+    """Make a venv for `tree`, install pytest and the project, and report.
+
+    `env` replaces the whole environment of every pip process, so a project's
+    own setup code never sees the caller's secrets.
+    """
     tree = Path(tree)
     venv_dir = Path(venv_dir)
     log: list[str] = []
 
     code, output = _run(
-        [sys.executable, "-m", "venv", str(venv_dir)], tree, timeout_s
+        [sys.executable, "-m", "venv", str(venv_dir)], tree, timeout_s, env
     )
     log.append(output)
     if code != 0:
         return InstallResult(False, _venv_python(venv_dir), "".join(log)[-LOG_TAIL_CHARS:])
 
     python = _venv_python(venv_dir)
-    code, output = _run([python, "-m", "pip", "install", "-q", "pytest"], tree, timeout_s)
+    code, output = _run([python, "-m", "pip", "install", "-q", "pytest"], tree, timeout_s, env)
     log.append(output)
     pytest_ok = code == 0
 
@@ -98,7 +110,7 @@ def install_project(tree: Path, venv_dir: Path, timeout_s: int) -> InstallResult
         ):
             continue
         code, output = _run(
-            [python, "-m", "pip", "install", "-q", *arguments], tree, timeout_s
+            [python, "-m", "pip", "install", "-q", *arguments], tree, timeout_s, env
         )
         log.append(output)
         if code == 0:
@@ -107,11 +119,11 @@ def install_project(tree: Path, venv_dir: Path, timeout_s: int) -> InstallResult
 
     for name in _extra_requirement_files(tree):
         code, output = _run(
-            [python, "-m", "pip", "install", "-q", "-r", name], tree, timeout_s
+            [python, "-m", "pip", "install", "-q", "-r", name], tree, timeout_s, env
         )
         log.append(output)
 
-    code, output = _run([python, "-c", "import pytest"], tree, timeout_s)
+    code, output = _run([python, "-c", "import pytest"], tree, timeout_s, env)
     log.append(output)
     pytest_ok = pytest_ok and code == 0
 

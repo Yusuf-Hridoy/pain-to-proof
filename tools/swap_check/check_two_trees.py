@@ -101,6 +101,7 @@ def check_two_trees(
     python_for_head: str,
     timeout_s: int,
     install_ok: bool = True,
+    env: dict[str, str] | None = None,
 ) -> tuple[Decision, Evidence]:
     """Run the swap check on two folders and return the verdict and evidence."""
     base_tree = Path(base_tree)
@@ -138,17 +139,19 @@ def check_two_trees(
             into = Path(hold)
             for _ in range(2):
                 new_on_new.append(
-                    run_pytest_safely(head_tree, files, python_for_head, left())
+                    run_pytest_safely(head_tree, files, python_for_head, left(), env)
                 )
             old_tree = _old_code_with_new_tests(base_tree, head_tree, files, into)
-            new_on_old = run_pytest_safely(old_tree, files, python_for_base, left())
+            new_on_old = run_pytest_safely(
+                old_tree, files, python_for_base, left(), env
+            )
 
             new_tree, old_files = _new_code_with_old_tests(
                 base_tree, head_tree, files, into
             )
             if old_files:
                 old_on_new = run_pytest_safely(
-                    new_tree, old_files, python_for_head, left()
+                    new_tree, old_files, python_for_head, left(), env
                 )
 
     evidence = Evidence(

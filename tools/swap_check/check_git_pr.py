@@ -57,8 +57,13 @@ def check_git_pr(
     base_sha: str,
     head_sha: str,
     timeout_minutes: int = 10,
+    env: dict[str, str] | None = None,
 ) -> tuple[Decision, Evidence]:
-    """Swap-check one pull request. Never leaves a worktree behind."""
+    """Swap-check one pull request. Never leaves a worktree behind.
+
+    `env` replaces the environment of every pip and pytest process, so the
+    repo's own code never sees the caller's secrets.
+    """
     repo = Path(repo)
     timeout_s = timeout_minutes * 60
 
@@ -74,8 +79,8 @@ def check_git_pr(
                     return _could_not_run("could_not_install")
                 made.append(tree)
 
-            base_install = install_project(base_tree, area / "base_venv", timeout_s)
-            head_install = install_project(head_tree, area / "head_venv", timeout_s)
+            base_install = install_project(base_tree, area / "base_venv", timeout_s, env)
+            head_install = install_project(head_tree, area / "head_venv", timeout_s, env)
             install_ok = base_install.ok and head_install.ok
 
             return check_two_trees(
@@ -85,6 +90,7 @@ def check_git_pr(
                 head_install.python,
                 timeout_s=timeout_s,
                 install_ok=install_ok,
+                env=env,
             )
         finally:
             for tree in made:
