@@ -57,6 +57,9 @@ def test_functions(source: str) -> dict[str, str]:
 
 @dataclass(frozen=True)
 class TestChanges:
+    # Tells pytest this is data, not a test class, despite the name.
+    __test__ = False
+
     new_or_changed: frozenset[str]
     removed: frozenset[str]
 
