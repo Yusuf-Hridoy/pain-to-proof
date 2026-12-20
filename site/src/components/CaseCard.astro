@@ -1,7 +1,6 @@
 ---
 import { withBase } from "../lib/build_url_with_base";
 import { caseLabel, STATUS_LABELS, type CaseEntry } from "../lib/load_case_data";
-import HeadlineNumber from "./HeadlineNumber.astro";
 
 interface Props {
   caseEntry: CaseEntry;
@@ -9,16 +8,24 @@ interface Props {
 
 const { caseEntry } = Astro.props;
 const summary = caseEntry.summary;
+const isLive = summary.status === "live";
 ---
 
 <li class="case-card">
   <span class="case-number">{caseLabel(caseEntry.caseNumber)}</span>
   <h2>{caseEntry.title}</h2>
   <p class="pain-line">{caseEntry.onePain}</p>
-  <HeadlineNumber headline={summary.headline} />
-  <p>
-    <span class="badge">{STATUS_LABELS[summary.status]}</span>
-  </p>
+  {isLive ? (
+    <p class="card-status">
+      <span class="headline-value">{summary.headline.value}</span>
+      <span class="headline-label">{summary.headline.label}</span>
+      <span class="badge">{STATUS_LABELS[summary.status]}</span>
+    </p>
+  ) : (
+    <p class="card-status">
+      <span class="badge">{STATUS_LABELS[summary.status]} &middot; results soon</span>
+    </p>
+  )}
   <p>
     <a href={withBase(`/cases/${caseEntry.slug}/`)}>Read the case</a>
   </p>

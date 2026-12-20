@@ -16,6 +16,8 @@ Coming in the next slice. Follow along on [LinkedIn](https://www.linkedin.com/in
 
 Coming in the next slice. Follow along on [LinkedIn](https://www.linkedin.com/in/md-yusuf-ahmed).
 
+<!-- results-go-here -->
+
 ## Use it yourself
 
 Coming in the next slice. Follow along on [LinkedIn](https://www.linkedin.com/in/md-yusuf-ahmed).
