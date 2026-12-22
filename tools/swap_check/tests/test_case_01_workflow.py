@@ -35,3 +35,25 @@ def test_the_text_check_step_can_see_the_forbidden_words():
         if "check_repo_text --require-words" in step.get("run", "")
     )
     assert "FORBIDDEN_WORDS" in step.get("env", {})
+
+
+def test_no_run_block_pastes_an_input_into_the_shell():
+    for job in workflow()["jobs"].values():
+        for step in job["steps"]:
+            assert "${{ inputs." not in step.get("run", "")
+
+
+def test_the_inputs_reach_the_scripts_as_environment_variables():
+    scripts = [step for step in steps_of("run") if "run" in step]
+    using = [
+        step
+        for step in scripts
+        if "$MAX_RAN" in step["run"] or "$TIMEOUT_MINUTES" in step["run"]
+    ]
+    assert using
+    for step in using:
+        env = step.get("env", {})
+        if "$MAX_RAN" in step["run"]:
+            assert env.get("MAX_RAN") == "${{ inputs.max_ran }}"
+        if "$TIMEOUT_MINUTES" in step["run"]:
+            assert env.get("TIMEOUT_MINUTES") == "${{ inputs.timeout_minutes }}"

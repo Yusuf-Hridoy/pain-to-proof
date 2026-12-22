@@ -32,20 +32,25 @@ jobs:
       - name: Run the sample
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          MAX_RAN: ${{ inputs.max_ran }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
         run: |
           python -m tools.swap_check.run_case_01_sample \
             --map-file private_pr_map.json \
             --out-dir cases/01-green-checks-prove-nothing/results \
-            --max-ran "${{ inputs.max_ran }}" \
-            --timeout-minutes "${{ inputs.timeout_minutes }}"
+            --max-ran "$MAX_RAN" \
+            --timeout-minutes "$TIMEOUT_MINUTES"
       - name: Build the summary
+        env:
+          MAX_RAN: ${{ inputs.max_ran }}
+          TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
         run: |
           python -m tools.swap_check.build_case_01_summary \
             --raw-dir cases/01-green-checks-prove-nothing/results/raw \
             --dataset-revision "$(python -c 'from tools.aidev_selection.select_aidev_prs import DATASET_REVISION; print(DATASET_REVISION)')" \
             --candidates 60 \
-            --max-ran "${{ inputs.max_ran }}" \
-            --timeout-minutes "${{ inputs.timeout_minutes }}"
+            --max-ran "$MAX_RAN" \
+            --timeout-minutes "$TIMEOUT_MINUTES"
           python -m tools.lab_common.validate_all_summaries cases
       - name: Keep only the results
         run: rm -rf cases/01-green-checks-prove-nothing/results/work private_pr_map.json
@@ -94,9 +99,10 @@ jobs:
       - name: Open the results pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           gh pr create \
-            --title "Case 01 results, run ${{ github.run_id }}" \
+            --title "Case 01 results, run $RUN_ID" \
             --body-file pr_body.md \
             --base main \
-            --head "results/case-01-run-${{ github.run_id }}"
+            --head "results/case-01-run-$RUN_ID"
