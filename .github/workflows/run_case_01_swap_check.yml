@@ -71,19 +71,19 @@ jobs:
         with:
           name: case-01-results
           path: cases/01-green-checks-prove-nothing/results/
-      - name: Check the repo text
+      - name: Check the results and commit them
         env:
           FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
-        run: python -m tools.lab_common.check_repo_text --require-words
-      - name: Commit the results
-        env:
           BRANCH: results/case-01-run-${{ github.run_id }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add cases/01-green-checks-prove-nothing/results
-          git commit -m "results(case-01): run ${{ github.run_id }}"
+          # The check reads tracked files, so it must come after `git add`.
+          python -m tools.lab_common.check_repo_text --require-words
+          git commit -m "results(case-01): run $RUN_ID"
           git push origin "$BRANCH"
       - name: Write the pull request body from the results
         run: |
