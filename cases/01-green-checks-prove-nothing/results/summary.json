@@ -1,10 +1,99 @@
 {
   "case_id": "01-green-checks-prove-nothing",
-  "version": "v0",
-  "status": "coming-next",
+  "version": "v1",
+  "status": "live",
   "headline": {
-    "value": null,
-    "label": "Results coming soon"
+    "value": "0 of 20",
+    "label": "real AI bug fixes had tests that proved the fix"
   },
-  "run": {}
+  "run": {
+    "date": "2026-12-22",
+    "command": "GitHub Actions: Run Case 01 swap check",
+    "models": [],
+    "settings": {
+      "dataset_revision": "b8dc67df93e7c11f6f20c84129db7232eb1ec253",
+      "candidates": "60",
+      "max_ran": "20",
+      "timeout_minutes": "10"
+    }
+  },
+  "bars": [
+    {
+      "label": "NOT PROVEN",
+      "value": 6.0,
+      "group": null
+    },
+    {
+      "label": "REGRESSION",
+      "value": 9.0,
+      "group": null
+    },
+    {
+      "label": "TAMPERED",
+      "value": 5.0,
+      "group": null
+    },
+    {
+      "label": "COULD NOT RUN",
+      "value": 6.0,
+      "group": null
+    }
+  ],
+  "tables": [
+    {
+      "title": "How the sample was picked",
+      "columns": [
+        "Step",
+        "PRs"
+      ],
+      "rows": [
+        [
+          "Picked",
+          60
+        ],
+        [
+          "Tried",
+          26
+        ],
+        [
+          "Ran",
+          20
+        ],
+        [
+          "Could not run",
+          6
+        ]
+      ]
+    },
+    {
+      "title": "Verdicts by AI agent",
+      "columns": [
+        "Agent",
+        "Ran",
+        "Proven"
+      ],
+      "rows": [
+        [
+          "Claude_Code",
+          12,
+          0
+        ],
+        [
+          "Copilot",
+          4,
+          0
+        ],
+        [
+          "Devin",
+          2,
+          0
+        ],
+        [
+          "OpenAI_Codex",
+          2,
+          0
+        ]
+      ]
+    }
+  ]
 }
