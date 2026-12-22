@@ -47,6 +47,8 @@ REASON_TEMPLATES: dict[str, str] = {
         "The new tests only crash on the old code, so they do not show the bug."
     ),
     "not_proven": "The new tests passed on the old, broken code too.",
+    "could_not_download": "The pull request could not be downloaded.",
+    "held_back": "This result was held back because it could name the project.",
 }
 
 VERDICT_REASON_KEY: dict[Verdict, str] = {
@@ -68,6 +70,7 @@ class Evidence:
     new_on_old: RunResult | None
     old_on_new: RunResult | None
     could_not_run_reason: str | None = None
+    changed_files: list[str] = field(default_factory=list)
 
 
 @dataclass

@@ -161,5 +161,6 @@ def check_two_trees(
         new_on_new=new_on_new,
         new_on_old=new_on_old,
         old_on_new=old_on_new,
+        changed_files=list(files),
     )
     return decide_verdict(evidence), evidence

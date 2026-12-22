@@ -20,7 +20,7 @@ from pathlib import Path
 from tools.aidev_selection.select_aidev_prs import Candidate
 from tools.swap_check.check_git_pr import check_git_pr
 from tools.swap_check.decide_verdict import REASON_TEMPLATES
-from tools.swap_check.guard_against_identifiers import find_identifiers
+from tools.swap_check.guard_against_identifiers import find_identifiers_in_record
 
 API = "https://api.github.com"
 WHOLE_RUN_MINUTES = 300
@@ -107,17 +107,36 @@ def _result_record(candidate: Candidate, decision, evidence, seconds: int) -> di
     }
 
 
-def _write_checked(path: Path, record: dict, candidate: Candidate) -> None:
-    """Write the record only when it names nobody."""
-    text = json.dumps(record, indent=2) + "\n"
-    found = find_identifiers(text, candidate, [])
-    if found:
-        raise ValueError(
-            f"{candidate.anon_id}: the result would name someone "
-            f"({', '.join(found)}), so nothing was written."
-        )
+def _held_back_record(candidate: Candidate, seconds: int) -> dict:
+    """A result that says only that the real one could not be published."""
+    return {
+        "anon_id": candidate.anon_id,
+        "agent": candidate.agent,
+        "verdict": "COULD NOT RUN",
+        "notes": [],
+        "reason": REASON_TEMPLATES["held_back"],
+        "counts": {
+            "new_or_changed_tests": 0,
+            "failed_on_old": 0,
+            "crashed_on_old": 0,
+        },
+        "tamper_codes": [],
+        "seconds": seconds,
+    }
+
+
+def _write_checked(
+    path: Path,
+    record: dict,
+    candidate: Candidate,
+    extra: list[str],
+    seconds: int,
+) -> None:
+    """Write the record, or a held-back stand-in when it could name someone."""
+    if find_identifiers_in_record(record, candidate, extra):
+        record = _held_back_record(candidate, seconds)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
 def run_case_01_sample(
@@ -186,7 +205,14 @@ def run_case_01_sample(
 
         seconds = int(time.monotonic() - each_started)
         record = _result_record(candidate, decision, evidence, seconds)
-        _write_checked(raw_dir / f"{candidate.anon_id}.json", record, candidate)
+        extra = [
+            *evidence.changed_files,
+            *evidence.changes.new_or_changed,
+            *evidence.changes.removed,
+        ]
+        _write_checked(
+            raw_dir / f"{candidate.anon_id}.json", record, candidate, extra, seconds
+        )
 
         if decision.verdict != "COULD NOT RUN":
             ran += 1

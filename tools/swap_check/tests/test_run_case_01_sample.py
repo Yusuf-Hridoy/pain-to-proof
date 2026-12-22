@@ -1,11 +1,9 @@
 import json
 from pathlib import Path
 
-import pytest
-
 from tools.aidev_selection.select_aidev_prs import Candidate
 from tools.swap_check import run_case_01_sample as sample
-from tools.swap_check.decide_verdict import Decision, Evidence
+from tools.swap_check.decide_verdict import REASON_TEMPLATES, Decision, Evidence
 from tools.swap_check.find_test_changes import TestChanges
 
 MAP = [
@@ -15,7 +13,14 @@ MAP = [
         "pr_number": 412,
         "agent": "Claude_Code",
         "created_at": "2026-02-01T10:00:00Z",
-    }
+    },
+    {
+        "anon_id": "PR-02",
+        "repo_full_name": "otherowner/otherrepo",
+        "pr_number": 77,
+        "agent": "Devin",
+        "created_at": "2026-02-02T10:00:00Z",
+    },
 ]
 
 
@@ -25,7 +30,7 @@ def write_map(tmp_path: Path) -> Path:
     return path
 
 
-def empty_evidence() -> Evidence:
+def empty_evidence(changed_files: list[str] | None = None) -> Evidence:
     return Evidence(
         install_ok=True,
         changes=TestChanges(frozenset({"test_a"}), frozenset()),
@@ -33,6 +38,7 @@ def empty_evidence() -> Evidence:
         new_on_new=[],
         new_on_old=None,
         old_on_new=None,
+        changed_files=list(changed_files or []),
     )
 
 
@@ -57,22 +63,74 @@ def test_sample_writes_one_anonymous_result(tmp_path, monkeypatch):
     assert "somerepo" not in json.dumps(written)
 
 
-def test_sample_refuses_to_write_a_leaky_result(tmp_path, monkeypatch):
-    fake_plumbing(
-        monkeypatch,
-        Decision(
-            verdict="NOT PROVEN",
-            notes=[],
-            reason="The tests in somerepo passed on the old code too.",
+def test_a_leaky_result_is_held_back_and_the_run_continues(tmp_path, monkeypatch):
+    monkeypatch.setattr(sample, "fetch_pr_shas", lambda *a, **k: ("base1", "head1"))
+    monkeypatch.setattr(sample, "clone_commits", lambda *a, **k: Path("."))
+    seen: list[int] = []
+
+    def answer(*args, **kwargs):
+        seen.append(1)
+        if len(seen) == 1:
+            reason = "The tests in somerepo passed on the old code too."
+        else:
+            reason = "A fixed sentence."
+        return Decision(verdict="NOT PROVEN", notes=[], reason=reason), empty_evidence()
+
+    monkeypatch.setattr(sample, "check_git_pr", answer)
+    out = tmp_path / "results"
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+
+    held = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert held["verdict"] == "COULD NOT RUN"
+    assert held["reason"] == REASON_TEMPLATES["held_back"]
+    assert "somerepo" not in json.dumps(held)
+
+    second = json.loads((out / "raw" / "PR-02.json").read_text(encoding="utf-8"))
+    assert second["verdict"] == "NOT PROVEN"
+
+
+def test_a_changed_file_path_in_the_record_is_held_back(tmp_path, monkeypatch):
+    monkeypatch.setattr(sample, "fetch_pr_shas", lambda *a, **k: ("base1", "head1"))
+    monkeypatch.setattr(sample, "clone_commits", lambda *a, **k: Path("."))
+    monkeypatch.setattr(
+        sample,
+        "check_git_pr",
+        lambda *a, **k: (
+            Decision(
+                verdict="NOT PROVEN",
+                notes=["the change was in src/cart.py"],
+                reason="A fixed sentence.",
+            ),
+            empty_evidence(["src/cart.py"]),
         ),
     )
     out = tmp_path / "results"
-    with pytest.raises(ValueError) as problem:
-        sample.run_case_01_sample(
-            write_map(tmp_path), out, max_ran=20, timeout_minutes=1
-        )
-    assert "PR-01" in str(problem.value)
-    assert not (out / "raw" / "PR-01.json").exists()
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+    held = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert held["verdict"] == "COULD NOT RUN"
+    assert held["reason"] == REASON_TEMPLATES["held_back"]
+
+
+def test_a_count_equal_to_the_pr_number_is_not_held_back(tmp_path, monkeypatch):
+    fake_plumbing(
+        monkeypatch,
+        Decision(verdict="NOT PROVEN", notes=[], reason="A fixed sentence."),
+    )
+    monkeypatch.setattr(sample.time, "monotonic", _clock_that_takes(412))
+    out = tmp_path / "results"
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+    written = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert written["verdict"] == "NOT PROVEN"
+    assert written["seconds"] == 412
+
+
+def _clock_that_takes(seconds: int):
+    ticks = iter(range(0, 100000, seconds))
+
+    def clock() -> float:
+        return float(next(ticks))
+
+    return clock
 
 
 def test_one_bad_pr_becomes_could_not_run(tmp_path, monkeypatch):

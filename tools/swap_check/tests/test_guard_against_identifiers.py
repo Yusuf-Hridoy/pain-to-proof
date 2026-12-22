@@ -37,3 +37,24 @@ def test_file_path_from_extra_is_found():
 def test_clean_text_has_no_identifiers():
     text = '{"anon_id": "PR-07", "verdict": "NOT PROVEN", "seconds": 12}'
     assert find_identifiers(text, CANDIDATE, ["src/cart.py"]) == []
+
+
+def test_a_number_equal_to_the_pr_number_does_not_trigger():
+    from tools.swap_check.guard_against_identifiers import find_identifiers_in_record
+
+    record = {"anon_id": "PR-07", "seconds": 412, "counts": {"failed_on_old": 412}}
+    assert find_identifiers_in_record(record, CANDIDATE, []) == []
+
+
+def test_a_name_inside_a_string_value_is_found_in_a_record():
+    from tools.swap_check.guard_against_identifiers import find_identifiers_in_record
+
+    record = {"anon_id": "PR-07", "reason": "the tests in somerepo passed."}
+    assert find_identifiers_in_record(record, CANDIDATE, [])
+
+
+def test_a_changed_file_path_inside_a_record_is_found():
+    from tools.swap_check.guard_against_identifiers import find_identifiers_in_record
+
+    record = {"notes": ["it broke in src/cart.py"]}
+    assert find_identifiers_in_record(record, CANDIDATE, ["src/cart.py"])
