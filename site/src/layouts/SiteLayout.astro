@@ -4,10 +4,14 @@ import "../styles/site.css";
 
 interface Props {
   pageTitle: string;
+  description: string;
 }
 
-const { pageTitle } = Astro.props;
+const { pageTitle, description } = Astro.props;
 const repoUrl = "https://github.com/Yusuf-Hridoy/pain-to-proof";
+const previewImage =
+  "https://yusuf-hridoy.github.io/pain-to-proof/link_preview.png";
+const pageUrl = new URL(Astro.url.pathname, Astro.site).href;
 ---
 
 <!doctype html>
@@ -16,6 +20,14 @@ const repoUrl = "https://github.com/Yusuf-Hridoy/pain-to-proof";
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href={withBase("/favicon.svg")} type="image/svg+xml" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={previewImage} />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <header class="site-header">

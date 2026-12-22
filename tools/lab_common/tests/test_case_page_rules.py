@@ -1,6 +1,10 @@
 from pathlib import Path
 
-from tools.lab_common.case_page_rules import REQUIRED_SECTIONS, check_case_page
+from tools.lab_common.case_page_rules import (
+    REQUIRED_SECTIONS,
+    RESULTS_MARKER,
+    check_case_page,
+)
 
 GOOD_FRONT_MATTER = {
     "case_number": 1,
@@ -25,6 +29,9 @@ def write_page(tmp_path: Path, sections=None, front_matter=None) -> Path:
         lines.append("")
         lines.append("Some short text.")
         lines.append("")
+        if section == "Proof it works":
+            lines.append(RESULTS_MARKER)
+            lines.append("")
     path = tmp_path / "case_page.md"
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
@@ -77,3 +84,41 @@ def test_errors_name_the_case_folder_not_just_the_file(tmp_path):
     )
     errors = check_case_page(p)
     assert any("02-ai-sites-accessibility/case_page.md" in e for e in errors)
+
+
+def write_page_with_marker_at(tmp_path: Path, marker_sections: list[str]) -> Path:
+    """Write a good page, putting the marker after each named section."""
+    lines = ["---"]
+    for key, value in GOOD_FRONT_MATTER.items():
+        lines.append(f'{key}: "{value}"' if isinstance(value, str) else f"{key}: {value}")
+    lines += ["---", ""]
+    for section in REQUIRED_SECTIONS:
+        lines += [f"## {section}", "", "Some short text.", ""]
+        if section in marker_sections:
+            lines += [RESULTS_MARKER, ""]
+    path = tmp_path / "case_page.md"
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path
+
+
+def test_results_marker_missing_is_reported(tmp_path):
+    p = write_page_with_marker_at(tmp_path, [])
+    errors = check_case_page(p)
+    assert any("results marker" in e and "case_page.md" in e for e in errors)
+
+
+def test_results_marker_outside_proof_section_is_reported(tmp_path):
+    p = write_page_with_marker_at(tmp_path, ["Limits"])
+    errors = check_case_page(p)
+    assert any("results marker" in e for e in errors)
+
+
+def test_results_marker_twice_is_reported(tmp_path):
+    p = write_page_with_marker_at(tmp_path, ["Proof it works", "Limits"])
+    errors = check_case_page(p)
+    assert any("results marker" in e and "once" in e for e in errors)
+
+
+def test_page_with_the_marker_in_the_right_place_is_clean(tmp_path):
+    p = write_page_with_marker_at(tmp_path, ["Proof it works"])
+    assert check_case_page(p) == []

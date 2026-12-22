@@ -4,14 +4,13 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 import { loadAllCases } from "../lib/load_case_data";
 
 const cases = await loadAllCases();
+const intro =
+  "Real problems people have with AI-built software. For each one, I build a small fix and prove it works with real numbers.";
 ---
 
-<SiteLayout pageTitle="Pain to Proof">
+<SiteLayout pageTitle="Pain to Proof" description={intro}>
   <h1>Pain to Proof</h1>
-  <p class="intro">
-    Real problems people have with AI-built software. For each one, I build a
-    small fix and prove it works with real numbers.
-  </p>
+  <p class="intro">{intro}</p>
   <ul class="case-list">
     {cases.map((caseEntry) => <CaseCard caseEntry={caseEntry} />)}
   </ul>

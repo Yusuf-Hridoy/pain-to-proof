@@ -175,3 +175,20 @@ td {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+.card-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 14px 0;
+}
+
+.card-status .headline-value {
+  display: inline;
+  font-size: 1.3rem;
+}
+
+.card-status .headline-label {
+  display: inline;
+}

@@ -7,13 +7,16 @@ name = "pain-to-proof-tools"
 version = "0.1.0"
 description = "Checks and tools for the Pain to Proof lab"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.6", "pyyaml>=6"]
+dependencies = ["pydantic>=2.6", "pyyaml>=6", "duckdb>=1.0", "huggingface_hub>=0.25"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "pillow>=10"]
 
 [tool.setuptools.packages.find]
 include = ["tools*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+markers = [
+  "slow: builds a virtual environment and installs packages",
+]

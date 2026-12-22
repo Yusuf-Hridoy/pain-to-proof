@@ -1,10 +1,11 @@
 ---
-import { render } from "astro:content";
 import BeforeAfterBars from "../../components/BeforeAfterBars.astro";
 import HeadlineNumber from "../../components/HeadlineNumber.astro";
 import ResultsTable from "../../components/ResultsTable.astro";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 import { caseLabel, loadAllCases, type CaseEntry } from "../../lib/load_case_data";
+
+const RESULTS_MARKER = "<!-- results-go-here -->";
 
 export async function getStaticPaths() {
   const cases = await loadAllCases();
@@ -22,42 +23,31 @@ const { caseEntry } = Astro.props;
 const summary = caseEntry.summary;
 const bars = summary.bars ?? [];
 const tables = summary.tables ?? [];
-const hasExtras = bars.length > 0 || tables.length > 0;
 
-const { Content } = await render(caseEntry.entry);
 const renderedHtml = caseEntry.entry.rendered?.html ?? "";
-
-// The charts and tables belong inside "Proof it works", which is the section
-// just before "Use it yourself". Splitting there keeps the six headings as the
-// markdown wrote them.
-const splitAt = renderedHtml.indexOf('<h2 id="use-it-yourself">');
-const canSplit = hasExtras && renderedHtml !== "" && splitAt !== -1;
-const beforeExtras = canSplit ? renderedHtml.slice(0, splitAt) : "";
-const afterExtras = canSplit ? renderedHtml.slice(splitAt) : "";
+const markerAt = renderedHtml.indexOf(RESULTS_MARKER);
+if (markerAt === -1) {
+  throw new Error(`cases/${caseEntry.slug}/case_page.md: results marker missing`);
+}
+const beforeResults = renderedHtml.slice(0, markerAt);
+const afterResults = renderedHtml.slice(markerAt + RESULTS_MARKER.length);
 
 const showRunNote = summary.status === "live";
 ---
 
-<SiteLayout pageTitle={`${caseEntry.title} · Pain to Proof`}>
+<SiteLayout
+  pageTitle={`${caseEntry.title} · Pain to Proof`}
+  description={caseEntry.onePain}
+>
   <span class="case-number">{caseLabel(caseEntry.caseNumber)}</span>
   <h1>{caseEntry.title}</h1>
   <p class="pain-line">{caseEntry.onePain}</p>
   <HeadlineNumber headline={summary.headline} />
 
-  {canSplit ? (
-    <>
-      <Fragment set:html={beforeExtras} />
-      {bars.length > 0 && <BeforeAfterBars bars={bars} />}
-      {tables.map((table) => <ResultsTable table={table} />)}
-      <Fragment set:html={afterExtras} />
-    </>
-  ) : (
-    <>
-      <Content />
-      {bars.length > 0 && <BeforeAfterBars bars={bars} />}
-      {tables.map((table) => <ResultsTable table={table} />)}
-    </>
-  )}
+  <Fragment set:html={beforeResults} />
+  {bars.length > 0 && <BeforeAfterBars bars={bars} />}
+  {tables.map((table) => <ResultsTable table={table} />)}
+  <Fragment set:html={afterResults} />
 
   {showRunNote && (
     <p class="run-note">

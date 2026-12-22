@@ -27,6 +27,10 @@ REQUIRED_FRONT_MATTER = {
 
 TYPE_NAMES = {int: "a whole number", str: "a line of text"}
 
+# The site puts the charts and tables exactly here, so a case page says where
+# its numbers belong instead of the site guessing from the headings.
+RESULTS_MARKER = "<!-- results-go-here -->"
+
 
 def _split_front_matter(text: str) -> tuple[str | None, str]:
     """Return (front matter text, body). Front matter is None when missing."""
@@ -95,4 +99,42 @@ def check_case_page(path: Path) -> list[str]:
             f"found {' -> '.join(found)}."
         )
 
+    errors.extend(_check_results_marker(name, body))
+
     return errors
+
+
+def _check_results_marker(name: str, body: str) -> list[str]:
+    """The marker must sit once, inside "Proof it works"."""
+    lines = body.splitlines()
+    marker_lines = [i for i, line in enumerate(lines) if RESULTS_MARKER in line]
+
+    if not marker_lines:
+        return [
+            f"{name}: the results marker is missing. Put {RESULTS_MARKER} "
+            "under '## Proof it works'."
+        ]
+    if len(marker_lines) > 1:
+        return [
+            f"{name}: the results marker must appear exactly once, "
+            f"but it appears {len(marker_lines)} times."
+        ]
+
+    def heading_line(section: str) -> int | None:
+        for i, line in enumerate(lines):
+            if line.startswith("## ") and line[3:].strip() == section:
+                return i
+        return None
+
+    proof_at = heading_line("Proof it works")
+    next_at = heading_line("Use it yourself")
+    if proof_at is None or next_at is None:
+        return []
+
+    at = marker_lines[0]
+    if not proof_at < at < next_at:
+        return [
+            f"{name}: the results marker must sit under '## Proof it works', "
+            "before '## Use it yourself'."
+        ]
+    return []
