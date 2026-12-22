@@ -30,6 +30,10 @@ SECRET_PREFIXES = ("GITHUB_", "ACTIONS_", "RUNNER_")
 SECRET_NAMES = ("GITHUB_TOKEN", "GH_TOKEN", "INPUT_", "CI")
 
 
+class _CouldNotDownload(Exception):
+    """The two commits could never be fetched, so no test ever ran."""
+
+
 def clean_environment(source: dict[str, str] | None = None) -> dict[str, str]:
     """A copy of the environment with every token and runner variable gone."""
     source = dict(os.environ if source is None else source)
@@ -170,28 +174,36 @@ def run_case_01_sample(
 
         each_started = time.monotonic()
         try:
-            base_sha, head_sha = fetch_pr_shas(
-                candidate.repo_full_name, candidate.pr_number, token
-            )
-            repo = clone_commits(
-                candidate.repo_full_name,
-                base_sha,
-                head_sha,
-                Path(out_dir) / "work" / candidate.anon_id,
-            )
+            try:
+                base_sha, head_sha = fetch_pr_shas(
+                    candidate.repo_full_name, candidate.pr_number, token
+                )
+                repo = clone_commits(
+                    candidate.repo_full_name,
+                    base_sha,
+                    head_sha,
+                    Path(out_dir) / "work" / candidate.anon_id,
+                )
+            except Exception as problem:
+                raise _CouldNotDownload from problem
             decision, evidence = check_git_pr(
                 repo, base_sha, head_sha, timeout_minutes, env=clean
             )
-        except Exception:
+        except Exception as problem:
             # One awkward repo must never stop the whole run, and the message
             # from it could name people, so it is dropped.
             from tools.swap_check.decide_verdict import Decision, Evidence
             from tools.swap_check.find_test_changes import TestChanges
 
+            reason_key = (
+                "could_not_download"
+                if isinstance(problem, _CouldNotDownload)
+                else "could_not_install"
+            )
             decision = Decision(
                 verdict="COULD NOT RUN",
                 notes=[],
-                reason=REASON_TEMPLATES["could_not_install"],
+                reason=REASON_TEMPLATES[reason_key],
             )
             evidence = Evidence(
                 install_ok=False,
@@ -200,7 +212,7 @@ def run_case_01_sample(
                 new_on_new=[],
                 new_on_old=None,
                 old_on_new=None,
-                could_not_run_reason="could_not_install",
+                could_not_run_reason=reason_key,
             )
 
         seconds = int(time.monotonic() - each_started)

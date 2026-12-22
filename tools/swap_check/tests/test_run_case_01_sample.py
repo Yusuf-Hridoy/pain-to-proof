@@ -162,3 +162,42 @@ def test_clean_environment_hides_the_token():
     assert "ACTIONS_RUNTIME_TOKEN" not in env
     assert "RUNNER_TEMP" not in env
     assert env["PATH"] == "/usr/bin"
+
+
+def test_a_failed_download_says_so(tmp_path, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("the network went away")
+
+    monkeypatch.setattr(sample, "fetch_pr_shas", boom)
+    out = tmp_path / "results"
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+    written = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert written["verdict"] == "COULD NOT RUN"
+    assert written["reason"] == REASON_TEMPLATES["could_not_download"]
+
+
+def test_a_failed_clone_says_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(sample, "fetch_pr_shas", lambda *a, **k: ("base1", "head1"))
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("a git step failed")
+
+    monkeypatch.setattr(sample, "clone_commits", boom)
+    out = tmp_path / "results"
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+    written = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert written["reason"] == REASON_TEMPLATES["could_not_download"]
+
+
+def test_a_failed_check_still_says_the_install_failed(tmp_path, monkeypatch):
+    monkeypatch.setattr(sample, "fetch_pr_shas", lambda *a, **k: ("base1", "head1"))
+    monkeypatch.setattr(sample, "clone_commits", lambda *a, **k: Path("."))
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("pytest would not install")
+
+    monkeypatch.setattr(sample, "check_git_pr", boom)
+    out = tmp_path / "results"
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+    written = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert written["reason"] == REASON_TEMPLATES["could_not_install"]
