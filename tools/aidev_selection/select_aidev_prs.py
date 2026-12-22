@@ -80,7 +80,13 @@ def _changes_code_and_tests(filenames: list[str | None]) -> bool:
 def select_candidates(paths: TablePaths, limit: int = 60) -> list[Candidate]:
     """Merged Python bug-fix PRs that touch both code and tests, in order."""
     con = duckdb.connect()
-    con.execute("INSTALL httpfs; LOAD httpfs;")
+    # Only a remote read needs the network extension. Local files, as in the
+    # tests, must work on a machine with no network at all.
+    if any(
+        path.startswith("hf://")
+        for path in (paths.pull_requests, paths.repositories, paths.changed_files)
+    ):
+        con.execute("INSTALL httpfs; LOAD httpfs;")
 
     query = """
         SELECT

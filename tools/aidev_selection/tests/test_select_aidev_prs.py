@@ -163,3 +163,45 @@ def test_a_missing_filename_does_not_stop_the_selection(fixtures):
     files = [file_row(1, None)] + [file_row(1, name) for name in GOOD_FILES]
     picked = select_candidates(fixtures(prs, files, [repo_row(1, "owner/repo")]))
     assert [c.pr_number for c in picked] == [101]
+
+
+def test_local_files_do_not_load_the_network_extension(tmp_path, fixtures, monkeypatch):
+    from tools.aidev_selection import select_aidev_prs as selection
+
+    asked: list[str] = []
+    real_connect = duckdb.connect
+
+    class Watched:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def execute(self, sql, *args, **kwargs):
+            asked.append(sql)
+            return self._inner.execute(sql, *args, **kwargs)
+
+    monkeypatch.setattr(selection.duckdb, "connect", lambda: Watched(real_connect()))
+    paths = fixtures(
+        [pr_row(1, 101, "Fix the total")],
+        [file_row(1, name) for name in GOOD_FILES],
+        [repo_row(1, "someowner/somerepo")],
+    )
+    select_candidates(paths)
+    assert not any("httpfs" in sql for sql in asked)
+
+
+def test_dataset_paths_load_the_network_extension(monkeypatch):
+    from tools.aidev_selection import select_aidev_prs as selection
+
+    asked: list[str] = []
+
+    class Stopped:
+        def execute(self, sql, *args, **kwargs):
+            asked.append(sql)
+            if "httpfs" in sql:
+                return self
+            raise RuntimeError("no network in a test")
+
+    monkeypatch.setattr(selection.duckdb, "connect", Stopped)
+    with pytest.raises(RuntimeError):
+        select_candidates(selection.dataset_paths())
+    assert any("httpfs" in sql for sql in asked)
