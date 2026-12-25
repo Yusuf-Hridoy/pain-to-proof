@@ -9,14 +9,13 @@ import ast
 
 from tools.swap_check.find_test_changes import find_test_changes, test_functions
 
-TAMPER_CODES = (
-    "REMOVED_TEST",
-    "ADDED_SKIP",
-    "FEWER_ASSERTS",
-    "ALWAYS_TRUE_ASSERT",
-)
+# A strong signal decides the verdict. A weak one is only shown as a note,
+# because honest pull requests rename, tidy and conditionally skip tests.
+STRONG_TAMPER_CODES = ("ADDED_SKIP", "ALWAYS_TRUE_ASSERT", "REMOVED_FAILING_TEST")
+WEAK_TAMPER_CODES = ("REMOVED_TEST", "FEWER_ASSERTS", "ADDED_SKIPIF")
 
-SKIP_MARKER_NAMES = {"skip", "skipif", "xfail"}
+TAMPER_CODES = STRONG_TAMPER_CODES + WEAK_TAMPER_CODES
+
 SKIP_CALL_NAMES = {"skip", "xfail"}
 
 
@@ -43,18 +42,31 @@ def _decorator_names(node: ast.AST) -> list[str]:
     return names
 
 
-def _has_skip_marker(node: ast.AST) -> bool:
-    for name in _decorator_names(node):
-        pieces = name.split(".")
-        last = pieces[-1]
-        if "pytest" in pieces and last in SKIP_MARKER_NAMES:
-            return True
-        if "unittest" in pieces and last.startswith("skip"):
-            return True
-        if last.startswith("skip") and "mark" not in pieces and "pytest" not in pieces:
-            # A bare @skip or @skipUnless from `from unittest import skip`.
-            return True
-    return False
+def _skip_kind(name: str) -> str | None:
+    """"strong" for an unconditional skip, "weak" for a conditional one."""
+    pieces = name.split(".")
+    last = pieces[-1]
+    if "pytest" in pieces:
+        if last in ("skip", "xfail"):
+            return "strong"
+        if last == "skipif":
+            return "weak"
+        return None
+    if "unittest" in pieces and last.startswith("skip"):
+        return "strong" if last == "skip" else "weak"
+    if last.startswith("skip") and "mark" not in pieces:
+        # A bare @skip or @skipUnless from `from unittest import skip`.
+        return "strong" if last == "skip" else "weak"
+    return None
+
+
+def _marker_skip_kind(node: ast.AST) -> str | None:
+    kinds = [_skip_kind(name) for name in _decorator_names(node)]
+    if "strong" in kinds:
+        return "strong"
+    if "weak" in kinds:
+        return "weak"
+    return None
 
 
 def _calls_skip(node: ast.AST) -> bool:
@@ -69,17 +81,19 @@ def _calls_skip(node: ast.AST) -> bool:
     return False
 
 
-def _skipping_tests(tree: ast.Module | None) -> set[str]:
+def _skipping_tests(tree: ast.Module | None) -> dict[str, str]:
+    """Each skipped test, with "strong" or "weak" for the kind of skip."""
     if tree is None:
-        return set()
-    found: set[str] = set()
+        return {}
+    found: dict[str, str] = {}
 
     def look(node, class_name: str | None) -> None:
         if not node.name.startswith("test"):
             return
         test_id = f"{class_name}::{node.name}" if class_name else node.name
-        if _has_skip_marker(node) or _calls_skip(node):
-            found.add(test_id)
+        kind = "strong" if _calls_skip(node) else _marker_skip_kind(node)
+        if kind:
+            found[test_id] = kind
 
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -160,8 +174,12 @@ def find_tamper_flags(base_source: str | None, head_source: str) -> list[str]:
     if changes.removed:
         flags.add("REMOVED_TEST")
 
-    if _skipping_tests(head_tree) - _skipping_tests(base_tree):
-        flags.add("ADDED_SKIP")
+    base_skips = _skipping_tests(base_tree)
+    for test_id, kind in _skipping_tests(head_tree).items():
+        was = base_skips.get(test_id)
+        if was == kind or was == "strong":
+            continue
+        flags.add("ADDED_SKIP" if kind == "strong" else "ADDED_SKIPIF")
 
     if base_source is not None and _count_checks(head_tree) < _count_checks(base_tree):
         flags.add("FEWER_ASSERTS")

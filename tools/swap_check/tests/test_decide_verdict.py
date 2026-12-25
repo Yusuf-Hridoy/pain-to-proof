@@ -172,3 +172,18 @@ def test_an_unchanged_test_that_passed_before_and_fails_now_is_a_regression():
         )
     )
     assert decision.verdict == "REGRESSION"
+
+
+def test_a_weak_signal_alone_is_not_tampered():
+    decision = decide_verdict(evidence(weak_signals=["REMOVED_TEST"]))
+    assert decision.verdict == "PROVEN"
+
+
+def test_a_weak_signal_adds_a_line_to_the_reason():
+    decision = decide_verdict(evidence(weak_signals=["ADDED_SKIPIF"]))
+    assert REASON_TEMPLATES["weak_signals"] in decision.reason
+    assert REASON_TEMPLATES["proven"] in decision.reason
+
+
+def test_no_weak_signal_means_no_extra_line():
+    assert decide_verdict(evidence()).reason == REASON_TEMPLATES["proven"]

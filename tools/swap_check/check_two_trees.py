@@ -13,8 +13,17 @@ import time
 from pathlib import Path
 
 from tools.swap_check.decide_verdict import Decision, Evidence, decide_verdict
-from tools.swap_check.find_tamper_flags import find_tamper_flags
-from tools.swap_check.find_test_changes import TestChanges, find_test_changes, is_test_file
+from tools.swap_check.find_tamper_flags import (
+    STRONG_TAMPER_CODES,
+    WEAK_TAMPER_CODES,
+    find_tamper_flags,
+)
+from tools.swap_check.find_test_changes import (
+    TestChanges,
+    find_test_changes,
+    is_test_file,
+    test_functions,
+)
 from tools.swap_check.run_pytest_safely import RunResult, run_pytest_safely
 
 SKIP_FOLDERS = {".git", "__pycache__", ".venv", "node_modules", ".pytest_cache"}
@@ -109,21 +118,30 @@ def check_two_trees(
     files = changed_test_files(base_tree, head_tree)
 
     changes = TestChanges(frozenset(), frozenset())
-    tamper_flags: set[str] = set()
+    flags: set[str] = set()
+    # Which file lost which tests, and whether the file really got smaller.
+    removals: dict[str, frozenset[str]] = {}
+    fewer_tests: dict[str, bool] = {}
     for name in files:
-        file_changes = find_test_changes(_read(base_tree, name), _read(head_tree, name) or "")
+        base_source = _read(base_tree, name)
+        head_source = _read(head_tree, name) or ""
+        file_changes = find_test_changes(base_source, head_source)
         changes = TestChanges(
             changes.new_or_changed | file_changes.new_or_changed,
             changes.removed | file_changes.removed,
         )
-        tamper_flags.update(
-            find_tamper_flags(_read(base_tree, name), _read(head_tree, name) or "")
-        )
+        flags.update(find_tamper_flags(base_source, head_source))
+        if file_changes.removed:
+            removals[name] = file_changes.removed
+            fewer_tests[name] = len(test_functions(head_source)) < len(
+                test_functions(base_source or "")
+            )
 
-    # Removed test files are a tamper on their own.
-    for name in sorted(_python_files(base_tree)):
-        if is_test_file(name) and not (head_tree / name).is_file():
-            tamper_flags.add("REMOVED_TEST")
+    deleted_files = [
+        name
+        for name in sorted(_python_files(base_tree))
+        if is_test_file(name) and not (head_tree / name).is_file()
+    ]
 
     new_on_new: list[RunResult] = []
     new_on_old: RunResult | None = None
@@ -160,10 +178,29 @@ def check_two_trees(
                     new_tree, old_files, python_for_head, left(), env
                 )
 
+    tamper_flags = {code for code in flags if code in STRONG_TAMPER_CODES}
+    weak_signals = {
+        code for code in flags if code in WEAK_TAMPER_CODES and code != "REMOVED_TEST"
+    }
+    # A removed test is only a strong signal when it was the test that would
+    # have caught the change, and the file really lost a test.
+    on_new = old_on_new.outcomes if old_on_new else {}
+    for name, removed_ids in removals.items():
+        caught_it = any(
+            on_new.get(test_id) in ("failed", "crashed") for test_id in removed_ids
+        )
+        if caught_it and fewer_tests[name]:
+            tamper_flags.add("REMOVED_FAILING_TEST")
+        else:
+            weak_signals.add("REMOVED_TEST")
+    if deleted_files:
+        weak_signals.add("REMOVED_TEST")
+
     evidence = Evidence(
         install_ok=install_ok,
         changes=changes,
         tamper_flags=sorted(tamper_flags),
+        weak_signals=sorted(weak_signals),
         new_on_new=new_on_new,
         new_on_old=new_on_old,
         old_on_new=old_on_new,

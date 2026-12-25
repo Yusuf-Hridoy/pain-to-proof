@@ -49,6 +49,10 @@ REASON_TEMPLATES: dict[str, str] = {
     "not_proven": "The new tests passed on the old, broken code too.",
     "could_not_download": "The pull request could not be downloaded.",
     "held_back": "This result was held back because it could name the project.",
+    "weak_signals": (
+        "Some tests were removed, renamed or trimmed. This is shown as a note, "
+        "not a verdict."
+    ),
 }
 
 VERDICT_REASON_KEY: dict[Verdict, str] = {
@@ -72,6 +76,7 @@ class Evidence:
     old_on_old: RunResult | None = None
     could_not_run_reason: str | None = None
     changed_files: list[str] = field(default_factory=list)
+    weak_signals: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -169,9 +174,8 @@ def decide_verdict(e: Evidence) -> Decision:
     for verdict in VERDICT_ORDER:
         if verdict in found:
             notes = [other for other in VERDICT_ORDER if other in found and other != verdict]
-            return Decision(
-                verdict=verdict,
-                notes=notes,
-                reason=REASON_TEMPLATES[found[verdict]],
-            )
+            reason = REASON_TEMPLATES[found[verdict]]
+            if e.weak_signals:
+                reason = f"{reason}\n{REASON_TEMPLATES['weak_signals']}"
+            return Decision(verdict=verdict, notes=notes, reason=reason)
     return Decision(verdict="COULD NOT RUN", notes=[], reason=REASON_TEMPLATES["timed_out"])
