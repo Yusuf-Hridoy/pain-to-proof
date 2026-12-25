@@ -37,10 +37,21 @@ def _read_raw(raw_dir: Path) -> list[dict]:
     return results
 
 
+def _first_run_counts(path: Path) -> tuple[dict[str, int], int]:
+    """The earlier run's verdict counts, and how many pull requests ran."""
+    earlier = json.loads(Path(path).read_text(encoding="utf-8"))
+    counts = {bar["label"]: int(bar["value"]) for bar in earlier.get("bars", [])}
+    ran = sum(
+        count for label, count in counts.items() if label != "COULD NOT RUN"
+    )
+    return counts, ran
+
+
 def build_case_01_summary(
     raw_dir: Path,
     run_date: datetime.date,
     settings: dict[str, str],
+    first_run_summary: Path | None = None,
     out_path: Path | None = None,
 ) -> CaseSummary:
     """Build, write and check the Case 1 summary.json."""
@@ -59,6 +70,57 @@ def build_case_01_summary(
         by_agent[item.get("agent") or "unknown"].append(item)
 
     is_live = len(ran) > 0
+
+    weak_counts: Counter[str] = Counter()
+    for item in tried:
+        weak_counts.update(item.get("weak_signals") or [])
+
+    tables = [
+        DataTable(
+            title="How the sample was picked",
+            columns=["Step", "PRs"],
+            rows=[
+                ["Picked", len(results)],
+                ["Tried", len(tried)],
+                ["Ran", len(ran)],
+                ["Could not run", len(could_not_run)],
+            ],
+        ),
+        DataTable(
+            title="Verdicts by AI agent",
+            columns=["Agent", "Ran", "Proven"],
+            rows=[
+                [
+                    agent,
+                    len(items),
+                    sum(1 for item in items if item["verdict"] == "PROVEN"),
+                ]
+                for agent, items in sorted(by_agent.items())
+            ],
+        ),
+    ]
+
+    if first_run_summary:
+        earlier_counts, earlier_ran = _first_run_counts(first_run_summary)
+        tables.append(
+            DataTable(
+                title="First run vs fixed run",
+                columns=["Verdict", "First run", "Fixed run"],
+                rows=[
+                    [verdict, earlier_counts.get(verdict, 0), counts[verdict]]
+                    for verdict in BAR_ORDER
+                ]
+                + [["Ran", earlier_ran, len(ran)]],
+            )
+        )
+
+    tables.append(
+        DataTable(
+            title="Weak signals seen (notes, not verdicts)",
+            columns=["Note", "PRs"],
+            rows=[[note, count] for note, count in sorted(weak_counts.items())],
+        )
+    )
 
     summary = CaseSummary(
         case_id=CASE_ID,
@@ -79,30 +141,7 @@ def build_case_01_summary(
             for verdict in BAR_ORDER
             if counts[verdict]
         ],
-        tables=[
-            DataTable(
-                title="How the sample was picked",
-                columns=["Step", "PRs"],
-                rows=[
-                    ["Picked", len(results)],
-                    ["Tried", len(tried)],
-                    ["Ran", len(ran)],
-                    ["Could not run", len(could_not_run)],
-                ],
-            ),
-            DataTable(
-                title="Verdicts by AI agent",
-                columns=["Agent", "Ran", "Proven"],
-                rows=[
-                    [
-                        agent,
-                        len(items),
-                        sum(1 for item in items if item["verdict"] == "PROVEN"),
-                    ]
-                    for agent, items in sorted(by_agent.items())
-                ],
-            ),
-        ],
+        tables=tables,
     )
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -160,6 +199,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--candidates", default="")
     parser.add_argument("--max-ran", default="")
     parser.add_argument("--timeout-minutes", default="")
+    parser.add_argument("--first-run-summary", default=None)
 
     try:
         args = parser.parse_args(sys.argv[1:] if argv is None else argv)
@@ -178,7 +218,15 @@ def main(argv: list[str] | None = None) -> int:
         "timeout_minutes": args.timeout_minutes,
     }
     out_path = Path(args.out) if args.out else DEFAULT_OUT
-    summary = build_case_01_summary(Path(args.raw_dir), run_date, settings, out_path)
+    summary = build_case_01_summary(
+        Path(args.raw_dir),
+        run_date,
+        settings,
+        first_run_summary=(
+            Path(args.first_run_summary) if args.first_run_summary else None
+        ),
+        out_path=out_path,
+    )
     print(f"Wrote {out_path}")
 
     if args.pr_body:

@@ -201,3 +201,22 @@ def test_a_failed_check_still_says_the_install_failed(tmp_path, monkeypatch):
     sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
     written = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
     assert written["reason"] == REASON_TEMPLATES["could_not_install"]
+
+
+def test_the_record_carries_the_weak_signals(tmp_path, monkeypatch):
+    monkeypatch.setattr(sample, "fetch_pr_shas", lambda *a, **k: ("base1", "head1"))
+    monkeypatch.setattr(sample, "clone_commits", lambda *a, **k: Path("."))
+    evidence = empty_evidence()
+    evidence.weak_signals = ["ADDED_SKIPIF", "REMOVED_TEST"]
+    monkeypatch.setattr(
+        sample,
+        "check_git_pr",
+        lambda *a, **k: (
+            Decision(verdict="PROVEN", notes=[], reason="A fixed sentence."),
+            evidence,
+        ),
+    )
+    out = tmp_path / "results"
+    sample.run_case_01_sample(write_map(tmp_path), out, max_ran=20, timeout_minutes=1)
+    written = json.loads((out / "raw" / "PR-01.json").read_text(encoding="utf-8"))
+    assert written["weak_signals"] == ["ADDED_SKIPIF", "REMOVED_TEST"]

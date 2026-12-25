@@ -107,6 +107,7 @@ def _result_record(candidate: Candidate, decision, evidence, seconds: int) -> di
             ),
         },
         "tamper_codes": list(evidence.tamper_flags),
+        "weak_signals": list(evidence.weak_signals),
         "seconds": seconds,
     }
 
@@ -125,6 +126,7 @@ def _held_back_record(candidate: Candidate, seconds: int) -> dict:
             "crashed_on_old": 0,
         },
         "tamper_codes": [],
+        "weak_signals": [],
         "seconds": seconds,
     }
 
