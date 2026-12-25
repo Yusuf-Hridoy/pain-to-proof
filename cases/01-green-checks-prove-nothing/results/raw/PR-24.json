@@ -1,0 +1,17 @@
+{
+  "anon_id": "PR-24",
+  "agent": "Claude_Code",
+  "verdict": "COULD NOT RUN",
+  "notes": [
+    "NOT PROVEN"
+  ],
+  "reason": "The project could not be installed, so the tests never ran.",
+  "counts": {
+    "new_or_changed_tests": 3,
+    "failed_on_old": 0,
+    "crashed_on_old": 0
+  },
+  "tamper_codes": [],
+  "weak_signals": [],
+  "seconds": 50
+}

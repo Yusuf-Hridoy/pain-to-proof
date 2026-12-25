@@ -1,0 +1,17 @@
+{
+  "anon_id": "PR-13",
+  "agent": "Claude_Code",
+  "verdict": "REGRESSION",
+  "notes": [
+    "PROVEN"
+  ],
+  "reason": "A test that passed before now fails on the new code.",
+  "counts": {
+    "new_or_changed_tests": 1,
+    "failed_on_old": 1,
+    "crashed_on_old": 0
+  },
+  "tamper_codes": [],
+  "weak_signals": [],
+  "seconds": 372
+}

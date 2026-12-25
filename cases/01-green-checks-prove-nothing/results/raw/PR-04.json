@@ -1,0 +1,20 @@
+{
+  "anon_id": "PR-04",
+  "agent": "Claude_Code",
+  "verdict": "COULD NOT RUN",
+  "notes": [
+    "PROVEN"
+  ],
+  "reason": "The new tests did not pass on the new code.\nSome tests were removed, renamed or trimmed. This is shown as a note, not a verdict.",
+  "counts": {
+    "new_or_changed_tests": 29,
+    "failed_on_old": 11,
+    "crashed_on_old": 9
+  },
+  "tamper_codes": [],
+  "weak_signals": [
+    "FEWER_ASSERTS",
+    "REMOVED_TEST"
+  ],
+  "seconds": 341
+}

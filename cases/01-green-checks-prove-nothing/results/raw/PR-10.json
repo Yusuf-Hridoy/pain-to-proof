@@ -1,0 +1,18 @@
+{
+  "anon_id": "PR-10",
+  "agent": "Claude_Code",
+  "verdict": "PROVEN",
+  "notes": [],
+  "reason": "A new test fails on the old, broken code and passes on the fix.\nSome tests were removed, renamed or trimmed. This is shown as a note, not a verdict.",
+  "counts": {
+    "new_or_changed_tests": 20,
+    "failed_on_old": 7,
+    "crashed_on_old": 13
+  },
+  "tamper_codes": [],
+  "weak_signals": [
+    "FEWER_ASSERTS",
+    "REMOVED_TEST"
+  ],
+  "seconds": 191
+}

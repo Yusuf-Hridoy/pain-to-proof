@@ -1,0 +1,15 @@
+{
+  "anon_id": "PR-12",
+  "agent": "Claude_Code",
+  "verdict": "NOT PROVEN",
+  "notes": [],
+  "reason": "The new tests passed on the old, broken code too.",
+  "counts": {
+    "new_or_changed_tests": 1,
+    "failed_on_old": 0,
+    "crashed_on_old": 0
+  },
+  "tamper_codes": [],
+  "weak_signals": [],
+  "seconds": 7
+}
