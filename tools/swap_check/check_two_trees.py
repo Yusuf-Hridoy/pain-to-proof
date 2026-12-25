@@ -128,6 +128,7 @@ def check_two_trees(
     new_on_new: list[RunResult] = []
     new_on_old: RunResult | None = None
     old_on_new: RunResult | None = None
+    old_on_old: RunResult | None = None
 
     deadline = time.monotonic() + timeout_s
 
@@ -150,6 +151,11 @@ def check_two_trees(
                 base_tree, head_tree, files, into
             )
             if old_files:
+                # The before picture: the old tests on the old code. Without it
+                # a test that was already broken looks like a new regression.
+                old_on_old = run_pytest_safely(
+                    base_tree, old_files, python_for_base, left(), env
+                )
                 old_on_new = run_pytest_safely(
                     new_tree, old_files, python_for_head, left(), env
                 )
@@ -161,6 +167,7 @@ def check_two_trees(
         new_on_new=new_on_new,
         new_on_old=new_on_old,
         old_on_new=old_on_new,
+        old_on_old=old_on_old,
         changed_files=list(files),
     )
     return decide_verdict(evidence), evidence

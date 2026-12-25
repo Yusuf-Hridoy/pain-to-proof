@@ -16,6 +16,8 @@ ZOO = Path(__file__).parent / "bug_zoo"
         ("only_crashes", "ONLY CRASHES"),
         ("tampered", "TAMPERED"),
         ("regression", "REGRESSION"),
+        ("corrected_test", "PROVEN"),
+        ("already_failing_old_test", "PROVEN"),
         ("no_tests", "NO TESTS"),
         ("hangs", "COULD NOT RUN"),
     ],
