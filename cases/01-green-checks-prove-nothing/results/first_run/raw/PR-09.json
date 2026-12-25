@@ -1,0 +1,16 @@
+{
+  "anon_id": "PR-09",
+  "agent": "Claude_Code",
+  "verdict": "REGRESSION",
+  "notes": [
+    "ONLY CRASHES"
+  ],
+  "reason": "A test that passed before now fails on the new code.",
+  "counts": {
+    "new_or_changed_tests": 10,
+    "failed_on_old": 0,
+    "crashed_on_old": 2
+  },
+  "tamper_codes": [],
+  "seconds": 230
+}

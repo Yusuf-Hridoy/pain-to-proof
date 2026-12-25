@@ -57,3 +57,25 @@ def test_the_inputs_reach_the_scripts_as_environment_variables():
             assert env.get("MAX_RAN") == "${{ inputs.max_ran }}"
         if "$TIMEOUT_MINUTES" in step["run"]:
             assert env.get("TIMEOUT_MINUTES") == "${{ inputs.timeout_minutes }}"
+
+
+def test_cleanup_step_keeps_first_run():
+    cleanup = [
+        step["run"]
+        for step in steps_of("run")
+        if "run" in step and "rm -rf" in step["run"]
+    ]
+    assert cleanup
+    for script in cleanup:
+        for line in script.splitlines():
+            if "rm -rf" in line:
+                assert "first_run" not in line
+
+
+def test_the_summary_is_built_against_the_first_run():
+    scripts = [step.get("run", "") for step in steps_of("run")]
+    assert any(
+        "--first-run-summary "
+        "cases/01-green-checks-prove-nothing/results/first_run/summary.json" in script
+        for script in scripts
+    )

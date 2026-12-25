@@ -1,0 +1,16 @@
+{
+  "anon_id": "PR-23",
+  "agent": "OpenAI_Codex",
+  "verdict": "REGRESSION",
+  "notes": [
+    "PROVEN"
+  ],
+  "reason": "A test that passed before now fails on the new code.",
+  "counts": {
+    "new_or_changed_tests": 6,
+    "failed_on_old": 4,
+    "crashed_on_old": 1
+  },
+  "tamper_codes": [],
+  "seconds": 70
+}

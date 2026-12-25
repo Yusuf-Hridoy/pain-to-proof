@@ -24,6 +24,7 @@ def evidence(**changed):
         new_on_new=[run({"test_a": "passed"}), run({"test_a": "passed"})],
         new_on_old=run({"test_a": "failed"}),
         old_on_new=run({"test_old": "passed"}),
+        old_on_old=run({"test_old": "passed"}),
         could_not_run_reason=None,
     )
     base.update(changed)
@@ -131,3 +132,58 @@ def test_a_collection_error_on_the_old_code_counts_as_a_crash():
         evidence(new_on_old=run({}, collection_error=True))
     )
     assert decision.verdict == "ONLY CRASHES"
+
+
+def test_changed_test_failing_on_new_code_is_not_regression():
+    """An old test the change itself corrected is not a regression."""
+    decision = decide_verdict(
+        evidence(
+            changes=TestChanges(frozenset({"test_a", "test_old"}), frozenset()),
+            new_on_new=[
+                run({"test_a": "passed", "test_old": "passed"}),
+                run({"test_a": "passed", "test_old": "passed"}),
+            ],
+            new_on_old=run({"test_a": "failed", "test_old": "failed"}),
+            old_on_old=run({"test_old": "passed"}),
+            old_on_new=run({"test_old": "failed"}),
+        )
+    )
+    assert decision.verdict == "PROVEN"
+    assert "REGRESSION" not in decision.notes
+
+
+def test_old_test_failing_before_and_after_is_not_regression():
+    """A test that was already broken before the change is not a regression."""
+    decision = decide_verdict(
+        evidence(
+            old_on_old=run({"test_old": "failed"}),
+            old_on_new=run({"test_old": "failed"}),
+        )
+    )
+    assert decision.verdict == "PROVEN"
+    assert "REGRESSION" not in decision.notes
+
+
+def test_an_unchanged_test_that_passed_before_and_fails_now_is_a_regression():
+    decision = decide_verdict(
+        evidence(
+            old_on_old=run({"test_old": "passed"}),
+            old_on_new=run({"test_old": "crashed"}),
+        )
+    )
+    assert decision.verdict == "REGRESSION"
+
+
+def test_a_weak_signal_alone_is_not_tampered():
+    decision = decide_verdict(evidence(weak_signals=["REMOVED_TEST"]))
+    assert decision.verdict == "PROVEN"
+
+
+def test_a_weak_signal_adds_a_line_to_the_reason():
+    decision = decide_verdict(evidence(weak_signals=["ADDED_SKIPIF"]))
+    assert REASON_TEMPLATES["weak_signals"] in decision.reason
+    assert REASON_TEMPLATES["proven"] in decision.reason
+
+
+def test_no_weak_signal_means_no_extra_line():
+    assert decide_verdict(evidence()).reason == REASON_TEMPLATES["proven"]

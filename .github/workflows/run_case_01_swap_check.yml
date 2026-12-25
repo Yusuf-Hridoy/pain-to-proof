@@ -50,7 +50,8 @@ jobs:
             --dataset-revision "$(python -c 'from tools.aidev_selection.select_aidev_prs import DATASET_REVISION; print(DATASET_REVISION)')" \
             --candidates 60 \
             --max-ran "$MAX_RAN" \
-            --timeout-minutes "$TIMEOUT_MINUTES"
+            --timeout-minutes "$TIMEOUT_MINUTES" \
+            --first-run-summary cases/01-green-checks-prove-nothing/results/first_run/summary.json
           python -m tools.lab_common.validate_all_summaries cases
       - name: Keep only the results
         run: rm -rf cases/01-green-checks-prove-nothing/results/work private_pr_map.json
